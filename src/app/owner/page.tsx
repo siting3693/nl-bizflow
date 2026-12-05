@@ -1,14 +1,23 @@
-import PlaceholderPage from "@/components/shared/PlaceholderPage";
+import { requireOwnerPage } from "@/server/guards";
+import { OwnerShell } from "@/features/owner/components/OwnerShell";
 
 /**
- * Architectural route target: /owner — business owner dashboard.
- * Implemented in a later phase.
+ * Protected owner route. The server guard verifies: (1) a valid session
+ * cookie, (2) email verification for password-provider accounts, (3) an
+ * active trusted owner profile. Authentication alone — including a customer
+ * Google identity — never passes this guard.
  */
-export default function OwnerDashboardPage() {
+export default async function OwnerPage() {
+  const { ownerUid, businessId } = await requireOwnerPage();
+
+  // Email displayed from the server-verified profile, never the client.
+  const { findOwnerProfile } = await import("@/server/guards");
+  const profile = await findOwnerProfile(ownerUid);
+
   return (
-    <PlaceholderPage
-      title="Owner dashboard"
-      description="Route target: /owner — the business owner dashboard will be implemented in a later phase."
+    <OwnerShell
+      email={profile?.email ?? "owner account"}
+      businessId={businessId}
     />
   );
 }

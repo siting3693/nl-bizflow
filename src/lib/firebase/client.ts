@@ -1,14 +1,16 @@
 /**
- * Browser-safe Firebase client configuration.
+ * Browser-safe Firebase client initialisation.
  *
- * SECURITY BOUNDARY: this module is safe to import from client components.
- * Firebase web API keys are public identifiers by design — they are NOT secrets.
- * Never import server-only modules (firebase-admin, service accounts) here.
+ * SECURITY: only web config (public identifiers) lives here. Server-only
+ * Admin credentials must never pass through this module.
  *
- * No Firebase SDK is installed yet; this module only validates and exposes
- * environment variables so later phases can plug in the SDK without
- * restructuring the project.
+ * One global Firebase Auth project for all users (customers via Google,
+ * owners via email/password or Google, admins via project-level auth).
+ * There is no Identity Platform multi-tenancy and no auth.tenantId usage.
  */
+
+import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
 
 export interface FirebaseClientConfig {
   apiKey: string;
@@ -28,4 +30,18 @@ export function getFirebaseClientConfig(): FirebaseClientConfig {
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "",
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
   };
+}
+
+export function isFirebaseClientConfigured(): boolean {
+  const config = getFirebaseClientConfig();
+  return Boolean(config.apiKey && config.projectId && config.authDomain);
+}
+
+function getClientApp(): FirebaseApp {
+  return getApps().length > 0 ? getApp() : initializeApp(getFirebaseClientConfig());
+}
+
+/** The single global Auth instance shared by customers, owners and admins. */
+export function getProjectAuth(): Auth {
+  return getAuth(getClientApp());
 }
