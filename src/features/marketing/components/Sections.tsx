@@ -416,7 +416,7 @@ export function FinalCta() {
             <p className="max-w-md text-lg text-warm-white/80">
               Create your business website and manage your services with NL BizFlow.
             </p>
-            <a href="/get-started">
+            <a href="/register">
               <Button size="lg">Get Started</Button>
             </a>
           </CardContent>

@@ -31,10 +31,10 @@ export function Footer() {
             <a href="#why" className="text-sm text-muted-foreground transition-colors hover:text-navy">
               Why NL BizFlow
             </a>
-            <a href="/sign-in" className="text-sm text-muted-foreground transition-colors hover:text-navy">
+            <a href="/login" className="text-sm text-muted-foreground transition-colors hover:text-navy">
               Sign In
             </a>
-            <a href="/get-started" className="text-sm text-muted-foreground transition-colors hover:text-navy">
+            <a href="/register" className="text-sm text-muted-foreground transition-colors hover:text-navy">
               Get Started
             </a>
           </nav>
