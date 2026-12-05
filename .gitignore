@@ -27,5 +27,3 @@ npm-debug.log*
 *.tsbuildinfo
 .jdk/
 jdk21.zip
-firestore-debug.log
-*-debug.log
