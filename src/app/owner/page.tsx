@@ -1,18 +1,14 @@
-import { requireOwnerPage } from "@/server/guards";
-import { OwnerDashboard } from "@/features/owner/components/OwnerDashboard";
+import PlaceholderPage from "@/components/shared/PlaceholderPage";
 
-/** Protected owner route: server-side session + owner profile verification. */
-export default async function OwnerPage() {
-  const { ownerUid, business } = await requireOwnerPage();
-
-  // The display email comes from the verified session, not the client.
-  const { findOwnerProfile } = await import("@/server/tenant-resolution");
-  const profile = await findOwnerProfile(ownerUid);
-
+/**
+ * Architectural route target: /owner — business owner dashboard.
+ * Implemented in a later phase.
+ */
+export default function OwnerDashboardPage() {
   return (
-    <OwnerDashboard
-      email={profile?.email ?? "owner account"}
-      businessName={business ? `Business #${business.slug}` : null}
+    <PlaceholderPage
+      title="Owner dashboard"
+      description="Route target: /owner — the business owner dashboard will be implemented in a later phase."
     />
   );
 }

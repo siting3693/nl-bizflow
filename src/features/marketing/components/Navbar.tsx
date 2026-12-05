@@ -49,12 +49,12 @@ export function Navbar() {
 
         <Inline gap={3} className="hidden md:flex">
           <a
-            href="/login"
+            href="/sign-in"
             className="font-heading text-sm font-semibold text-foreground/80 transition-colors duration-[180ms] hover:text-navy"
           >
             Sign In
           </a>
-          <a href="/register">
+          <a href="/get-started">
             <Button size="sm">Get Started</Button>
           </a>
         </Inline>
@@ -93,13 +93,13 @@ export function Navbar() {
             ))}
             <div className="my-2 border-t border-border" />
             <a
-              href="/login"
+              href="/sign-in"
               onClick={() => setOpen(false)}
               className="rounded-button px-3 py-2.5 font-heading text-sm font-semibold text-foreground transition-colors duration-[150ms] hover:bg-surface-muted"
             >
               Sign In
             </a>
-            <a href="/register" onClick={() => setOpen(false)} className="mt-1">
+            <a href="/get-started" onClick={() => setOpen(false)} className="mt-1">
               <Button className="w-full">Get Started</Button>
             </a>
           </div>
