@@ -4,6 +4,7 @@ import { jsonError, jsonOk, handleAuthError } from "@/server/auth-errors";
 import { parseJsonBody, slugSchema } from "@/server/request-validation";
 import { COLLECTIONS } from "@/types/firestore";
 import { z } from "zod";
+import { timingSafeEqual } from "crypto";
 
 /**
  * GET /api/auth/tenant-config?slug=brightclean
@@ -71,7 +72,14 @@ export async function POST(request: NextRequest) {
     if (!body) return jsonError("Invalid request.", 400);
 
     const secret = process.env.SETUP_BOOTSTRAP_SECRET;
-    if (!secret || body.bootstrapSecret !== secret) {
+    // Constant-time comparison prevents timing side channels on the secret.
+    const provided = Buffer.from(body.bootstrapSecret);
+    const expected = Buffer.from(secret ?? "");
+    const secretOk =
+      secret != null &&
+      provided.length === expected.length &&
+      timingSafeEqual(provided, expected);
+    if (!secretOk) {
       return jsonError("Forbidden.", 403);
     }
 

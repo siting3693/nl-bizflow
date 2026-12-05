@@ -1,13 +1,18 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { getProjectAuth, getTenantAuth, type DecodedIdentity } from "@/lib/firebase/admin";
-import { FirebaseAdminConfigError } from "@/lib/firebase/admin";
+import {
+  getProjectAuth,
+  getTenantAuth,
+  FirebaseAdminConfigError,
+  type DecodedIdentity,
+} from "@/lib/firebase/admin";
 
 /**
- * Session handling: the client exchanges its Firebase ID token for an
- * httpOnly session cookie via POST /api/auth/session. Every protected server
- * operation re-verifies the token against Firebase Admin (checkRevoked=true),
- * so revoked/expired sessions fail safely.
+ * Session handling: the client exchanges its Firebase ID token for a Firebase
+ * session cookie via POST /api/auth/session. Session cookies are valid for up
+ * to 14 days (unlike 1-hour ID tokens) and are re-verified server-side on
+ * every protected request (checkRevoked=true), so revoked/expired sessions
+ * fail safely.
  *
  * Cookie names distinguish project-level (owner/admin) sessions from
  * tenant-scoped customer sessions, so switching businesses can never leak
@@ -16,33 +21,34 @@ import { FirebaseAdminConfigError } from "@/lib/firebase/admin";
 
 const OWNER_SESSION_COOKIE = "nlbf_owner_session";
 const CUSTOMER_SESSION_COOKIE_PREFIX = "nlbf_customer_";
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days (Firebase session-cookie maximum)
 
+/**
+ * Tenant-scoped cookie name. The tenant ID is scoped into the name so each
+ * business's customer session is a physically separate cookie. Tenant IDs are
+ * Firebase-generated opaque identifiers (not secrets, not user-supplied).
+ */
 export function customerSessionCookieName(tenantId: string): string {
-  // Tenant ID is hashed into the name; raw IDs are safe but hashing avoids
-  // leaking tenant identifiers through cookie headers.
-  let hash = 0;
-  for (let i = 0; i < tenantId.length; i += 1) {
-    hash = (hash * 31 + tenantId.charCodeAt(i)) >>> 0;
-  }
-  return `${CUSTOMER_SESSION_COOKIE_PREFIX}${hash.toString(36)}`;
+  return `${CUSTOMER_SESSION_COOKIE_PREFIX}${tenantId}`;
 }
 
 export interface SessionClaims {
   /** "project" for owner/admin tokens, the tenant ID for customer tokens. */
   scope: string;
   identity: DecodedIdentity;
-  isAdmin: boolean;
 }
 
 /**
- * Select the verifying Auth instance from the token's unverified `firebase.tenant`
- * claim, then fully verify (signature + revocation) against that tenant. The
- * unverified claim only chooses WHICH key set verifies the token; it grants
- * nothing by itself.
+ * Verify a Firebase session cookie. The unverified `firebase.tenant` claim in
+ * the cookie payload selects WHICH Auth instance verifies it; verification
+ * (signature + revocation) is always performed by Firebase. The claim is
+ * re-checked against the verified result — it is a routing hint, not trust.
  */
-async function decodeToken(idToken: string): Promise<DecodedIdentity | null> {
-  const parts = idToken.split(".");
+export async function verifySessionCookieScoped(
+  sessionCookie: string
+): Promise<SessionClaims | null> {
+  // Read the unverified payload only to select the verifying Auth instance.
+  const parts = sessionCookie.split(".");
   if (parts.length !== 3) return null;
   let claimedTenant: string | null = null;
   try {
@@ -54,44 +60,50 @@ async function decodeToken(idToken: string): Promise<DecodedIdentity | null> {
     return null;
   }
 
-  const decoded = claimedTenant
-    ? await getTenantAuth(claimedTenant).verifyIdToken(idToken, true)
-    : await getProjectAuth().verifyIdToken(idToken, true);
-
-  const tenantId = decoded.firebase?.tenant ?? decoded.tenant ?? null;
-  if (claimedTenant !== tenantId) return null; // tampered tenant claim
-  return {
-    uid: decoded.uid,
-    email: decoded.email ?? null,
-    tenantId,
-  };
-}
-
-/** Verify an ID token and classify it by scope. Server-side only. */
-export async function verifyIdTokenScoped(idToken: string): Promise<SessionClaims> {
-  const identity = await decodeToken(idToken);
-  if (!identity) throw new Error("Invalid token");
-  return {
-    scope: identity.tenantId ?? "project",
-    identity,
-    isAdmin: false,
-  };
-}
-
-/** Read and verify the session cookie for a scope. Returns null when absent/invalid. */
-export async function getSession(scope: string): Promise<SessionClaims | null> {
   try {
-    const cookieStore = await cookies();
-    const name =
-      scope === "project" ? OWNER_SESSION_COOKIE : customerSessionCookieName(scope);
-    const raw = cookieStore.get(name)?.value;
-    if (!raw) return null;
-    return await verifyIdTokenScoped(raw);
+    const decoded = claimedTenant
+      ? await getTenantAuth(claimedTenant).verifySessionCookie(sessionCookie, true)
+      : await getProjectAuth().verifySessionCookie(sessionCookie, true);
+
+    const tenantId = decoded.firebase?.tenant ?? null;
+    if ((claimedTenant ?? null) !== tenantId) return null; // tampered claim
+
+    return {
+      scope: tenantId ?? "project",
+      identity: { uid: decoded.uid, email: decoded.email ?? null, tenantId },
+    };
   } catch (error) {
     if (error instanceof FirebaseAdminConfigError) throw error;
     // Expired, revoked or invalid session → treat as signed out.
     return null;
   }
+}
+
+/** Minimal cookie-reading interface; lets callers inject a cookie source. */
+export interface CookieReader {
+  get(name: string): { value: string } | undefined;
+}
+
+/**
+ * Core verification: read the session cookie for a scope via the given cookie
+ * source and verify it. Exported so request-scoped contexts (RSC/route
+ * handlers) and tests can share identical logic.
+ */
+export async function getSessionFrom(
+  scope: string,
+  cookieSource: CookieReader
+): Promise<SessionClaims | null> {
+  const name =
+    scope === "project" ? OWNER_SESSION_COOKIE : customerSessionCookieName(scope);
+  const raw = cookieSource.get(name)?.value;
+  if (!raw) return null;
+  return verifySessionCookieScoped(raw);
+}
+
+/** Read and verify the session cookie for a scope. Returns null when absent/invalid. */
+export async function getSession(scope: string): Promise<SessionClaims | null> {
+  const cookieStore = await cookies();
+  return getSessionFrom(scope, cookieStore);
 }
 
 export interface SessionCookieOptions {

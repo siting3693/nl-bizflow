@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getProjectAuth, type DecodedIdentity } from "@/lib/firebase/admin";
-import { getSession, type SessionClaims } from "@/server/session";
+import { getSession, getSessionFrom, type SessionClaims } from "@/server/session";
 import {
   findBusinessBySlug,
   findOwnerProfile,
@@ -139,6 +139,67 @@ export async function requireCustomerOfBusiness(
   }
 
   return { identity: session.identity, business };
+}
+
+/* ── Injectable-cookie variants (tests / non-RSC callers) ────── */
+
+import type { CookieReader } from "@/server/session";
+
+export async function requireCustomerOfBusinessFrom(
+  slug: BusinessSlug,
+  cookieSource: CookieReader
+): Promise<CustomerContext> {
+  const business = await findBusinessBySlug(slug);
+  if (!business || business.status !== "active") {
+    throw new AuthzError("Business not found", 404);
+  }
+  const session = await getSessionFrom(business.firebaseTenantId, cookieSource);
+  if (!session) throw new AuthzError("Not authenticated", 401);
+  if (!isCustomerOfBusiness(session.identity, business)) {
+    throw new AuthzError("Insufficient privileges", 403);
+  }
+  return { identity: session.identity, business };
+}
+
+export async function requireOwnerFrom(
+  cookieSource: CookieReader
+): Promise<OwnerContext> {
+  const session = await getSessionFrom("project", cookieSource);
+  if (!session) throw new AuthzError("Not authenticated", 401);
+  if (session.identity.tenantId) {
+    throw new AuthzError("Insufficient privileges", 403);
+  }
+  const profile = await findOwnerProfile(session.identity.uid);
+  if (!profile || profile.status !== "active") {
+    throw new AuthzError("Owner profile not available", 403);
+  }
+  const business = profile.businessId
+    ? await getBusinessById(profile.businessId)
+    : null;
+  return { session, ownerUid: session.identity.uid, business };
+}
+
+export async function requirePlatformAdminFrom(
+  cookieSource: CookieReader
+): Promise<SessionClaims> {
+  const session = await getSessionFrom("project", cookieSource);
+  if (!session) throw new AuthzError("Not authenticated", 401);
+  if (!(await isAdmin(session.identity.uid))) {
+    throw new AuthzError("Insufficient privileges", 403);
+  }
+  return session;
+}
+
+export async function requireOwnerOfBusinessFrom(
+  slug: BusinessSlug,
+  cookieSource: CookieReader
+): Promise<OwnerContext & { business: ResolvedBusiness }> {
+  const ctx = await requireOwnerFrom(cookieSource);
+  const business = await findBusinessBySlug(slug);
+  if (!business || business.ownerUid !== ctx.ownerUid) {
+    throw new AuthzError("Business not found or not owned by you", 404);
+  }
+  return { ...ctx, business };
 }
 
 /* ── Page-level redirect helpers ─────────────────────────────── */
