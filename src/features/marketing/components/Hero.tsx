@@ -36,7 +36,7 @@ export function Hero() {
             appointments and customers — all from one platform. No coding required.
           </p>
           <Inline gap={3}>
-            <a href="/register">
+            <a href="/get-started">
               <Button size="lg">Get Started</Button>
             </a>
             <a href="#features">
