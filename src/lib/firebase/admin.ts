@@ -30,7 +30,14 @@ export function getFirebaseServiceAccountJson(): string | null {
 }
 
 /**
- * Identity Platform multi-tenancy: business-specific customer auth happens
- * inside a tenant, while business owners and platform admins use project-level auth.
+ * Approved identity model (supersedes the earlier per-tenant design):
+ * one global Firebase Auth project serves all businesses. Customers sign in
+ * with Google only and keep one UID across every business website; business
+ * owners sign in at project level with email/password or Google; platform
+ * admins use project-level auth with server-side role claims.
+ *
+ * There is NO Firebase Authentication Identity Platform multi-tenancy.
+ * Multi-tenant SaaS DATA isolation is a separate concern: every
+ * business-owned record carries a business identifier and Firestore rules
+ * enforce business-level access server-side.
  */
-export const FIREBASE_TENANT_ID_ENV = "FIREBASE_TENANT_ID";

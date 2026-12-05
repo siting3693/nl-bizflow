@@ -10,7 +10,7 @@ through an owner dashboard (`/owner`). Platform oversight lives at
 - Next.js 15 (App Router) + React 19, TypeScript (strict)
 - Tailwind CSS v4
 - ESLint 9 (flat config, `next/core-web-vitals` + `next/typescript`)
-- Firebase (planned: Auth with Identity Platform multi-tenancy, Firestore, Storage, Admin SDK)
+- Firebase (planned: Auth — Google-only customers + email/password or Google owners, Firestore, Storage, Admin SDK)
 
 ## Getting started
 
@@ -49,15 +49,25 @@ public/
 ## Environment & security boundaries
 
 - `NEXT_PUBLIC_*` variables are browser-safe (Firebase web config only).
-- `FIREBASE_SERVICE_ACCOUNT_JSON` and `FIREBASE_TENANT_ID` are server-only.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` and `SETUP_BOOTSTRAP_SECRET` are server-only.
   `src/lib/firebase/admin.ts` must never be imported from client code — it
   guards against it at runtime.
 - See `.env.example` for the full variable list (placeholders only).
 
-## Multi-tenancy notes
+## Identity & data-isolation model
 
-- One codebase serves many businesses; each business has a unique public slug.
-- Every business-owned record will carry a business identifier (tenant key).
-- Business customers authenticate within their business's Firebase tenant;
-  business owners and platform admins use project-level auth.
-- Tenant isolation is enforced server-side in later phases.
+- One shared codebase serves many businesses; each business has a unique public slug.
+- **Global identity:** one Firebase Auth project for everyone. Customers sign in
+  with Google only and keep the same UID across all business websites. Business
+  owners sign in at project level with email/password or Google. One person may
+  hold several application roles (customer and/or owner and/or platform admin) —
+  roles are application-level and independent of the Firebase identity.
+- **Business-level data isolation (mandatory):** every business-owned record
+  carries a business identifier. Customer–business relationships are
+  business-specific even though identity is global.
+- Owner permissions, business ownership and administrator privileges are
+  verified server-side; client-supplied IDs/roles are never trusted.
+- Tenant isolation is enforced server-side in later phases (Firestore rules +
+  trusted server code). No Firebase Authentication Identity Platform
+  multi-tenancy is used — data isolation is application/Firestore-level, which
+  is distinct from Auth tenancy.
