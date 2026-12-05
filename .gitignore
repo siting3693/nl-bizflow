@@ -11,8 +11,8 @@ next-env.d.ts
 
 # environment files — never commit secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 .env.production
 service-account*.json
 *-firebase-adminsdk*.json
