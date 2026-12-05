@@ -36,14 +36,18 @@ export function Section({
   className = "",
   as: Tag = "section",
   spacing = "default",
+  id,
 }: {
   children: ReactNode;
   className?: string;
   as?: ElementType;
   spacing?: keyof typeof SECTION_SPACING;
+  id?: string;
 }) {
   return (
-    <Tag className={`${SECTION_SPACING[spacing]} ${className}`}>{children}</Tag>
+    <Tag id={id} className={`${SECTION_SPACING[spacing]} ${className}`}>
+      {children}
+    </Tag>
   );
 }
 
@@ -54,6 +58,7 @@ const GAP_CLASSES = {
   4: "gap-4",
   6: "gap-6",
   8: "gap-8",
+  10: "gap-10",
 } as const;
 
 const ALIGN_CLASSES = {
